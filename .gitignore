@@ -29,3 +29,6 @@ checkpoints/
 
 # Generated results and outputs
 result/
+
+# BLAST installer
+data/BLAST/*.exe

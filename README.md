@@ -56,3 +56,74 @@ All other issues, please feel free to open a support ticket and we will help you
 ***
 ## **Reproduction**
 - **Use training and plotting files from Dryad (doi:10.5061/dryad.51c59zwbn)**
+
+## Manual workflow: steps 14–16
+
+For step 14, provide a reference sequence and an initial identity threshold:
+
+```text
+python manual_run.py --step 14 --model-out trained_vae_manual --sequence 0 --similarity-threshold 80
+```
+
+The resulting HTML map has a 0–100% slider. Moving it updates which sequences
+are highlighted relative to the selected sequence; the selected sequence stays
+red, similar sequences are cyan, and the remaining sequences are blue.
+
+Run step 15 to compare sequence reconstruction with the DCA landscape:
+
+```text
+python manual_run.py --step 15 --model-out trained_vae_manual --dca-pkl trained_vae_manual/latent_generative_landscape.pkl
+```
+
+Step 15 saves a short-named HTML file for the original DCA score
+(`step15_original.html`) and one HTML file for each reconstruction pass:
+`step15_pass_01.html`, `step15_pass_02.html`, and so on. Each pass file contains
+three plots: reconstructed DCA score (orange), change from the original DCA
+score (purple), and change from the immediately previous reconstruction
+(purple). Pass 1 compares its third plot with the original sequence. Every
+legend includes Pearson's correlation coefficient (`r`) for that panel;
+undefined coefficients are labeled explicitly. DCA scores come from the nearest
+point in the latent DCA landscape. For N passes, step 15 creates N + 1 short
+HTML links: one original and one combined three-panel link per pass. The files
+share a local `plotly.min.js` asset so they remain usable offline. By default,
+step 15 performs one reconstruction, as before. Added sequences can be
+highlighted in every original/pass graph by passing `added_sequences_names`
+(one FASTA ID/header or a list). They are resolved by ID or full FASTA
+description, drawn red with larger markers, and reported as
+`is_added_sequence=true` in both CSV reports. In CLI use
+`--added-sequence-names ID1 "full FASTA header"` with the step 15 command.
+
+To repeat the reconstruction → encoding → DCA comparison cycle up to five times, use
+`--reconstruction-iterations 5`. To stop earlier when outputs are stable, add
+`--stop-reconstruction-when-stable`; stability is reached when either the
+average identity to the previous input is at least 99% or no more than 1% of
+sequences changed. Both limits are configurable, and the iteration count
+remains the safety cap. With automatic stopping enabled and no explicit
+iteration count, the safety cap is 10; without automatic stopping, the default
+remains one pass:
+
+```text
+python manual_run.py --step 15 --model-out trained_vae_manual --reconstruction-iterations 10 --stop-reconstruction-when-stable --stability-identity-percent 99.5 --max-changed-sequences-percent 2
+```
+
+The final CSV report still describes the last reconstruction compared with the
+original sequences. The separate HTML graphs show the original and every
+reconstruction pass. A separate `dca_reconstruction_report_iterations.csv`
+records sequence similarity and DCA changes for each sequence at every pass.
+When calling `step_15_evaluate_dca_reconstruction` or `run_steps` from Python,
+the same settings are available as `reconstruction_iterations`,
+`stop_when_stable` (or `stop_reconstruction_when_stable` for `run_steps`),
+`stability_identity_percent`, and `max_changed_sequences_percent`.
+
+Step 16 breaks down the DCA Hamiltonian by residue position for one sequence
+and its reconstruction:
+
+```text
+python manual_run.py --step 16 --model-out trained_vae_manual --dca-pkl trained_vae_manual/latent_generative_landscape.pkl --dca-model-out trained_dca_manual.pkl --sequence 0
+```
+
+`--sequence` accepts a zero-based sequence index or a FASTA ID/header. The
+interactive heatmap and a per-position CSV are saved in the model directory.
+Each pairwise DCA interaction is split equally between its two positions for
+display, so the sum of all position scores equals the sequence's DCA
+Hamiltonian. The Hamiltonian is a model score, not a direct measure of fitness.
